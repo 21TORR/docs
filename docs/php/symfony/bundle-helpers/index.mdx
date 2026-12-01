@@ -150,6 +150,39 @@ The parameters are:
 The method is called on the concrete service class, so subclasses can override it.
 
 
+### Services
+
+In the services, move the index into a constant, return it from the static method and add it as index in `#[AsTaggedItem]`:
+
+```php
+use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+
+#[AsTaggedItem(index: self::KEY)]
+final class MyHandler implements MyHandlerInterface
+{
+	public const string KEY = "my-handler";
+
+	/**
+	 * @inheritDoc
+	 */
+	public static function getKey () : string
+	{
+		return self::KEY;
+	}
+}
+```
+
+That way, the index is defined in a single place and the pass validates that the method and the attribute match (see below).
+
+:::note
+`#[AsTaggedItem]` is only read for autoconfigured services.
+:::
+
+:::info
+Technically, the static method is not needed anymore for the container, as the index is already set via `#[AsTaggedItem]`. So it might be removed from the interface / abstract class in a future version (and with it the need for this compiler pass).
+:::
+
+
 ### Validation
 
 The pass validates strictly and fails the container build if:
