@@ -352,8 +352,8 @@ Each call of `$normalizer->normalize()` tracks its own stack. So when you call t
 
 To protect against excessively deep or recursive data, the normalizer stops at a nesting depth of 128 and throws a `MaxDepthExceededException`. The same limit applies to the verification in `debug` mode.
 
-:::info[Upgrading from v1.6]
-In v1.6, the normalizer threw an `UnsupportedTypeException` when the max depth was exceeded. Since v1.7.0 it throws a `MaxDepthExceededException`. If you catch the exception explicitly, update your code or catch `NormalizerExceptionInterface` instead.
+:::info[Upgrading to v1.7.1]
+Before v1.7.1, the normalizer threw an `UnsupportedTypeException` when the max depth was exceeded. Since v1.7.1 it throws a `MaxDepthExceededException`. If you catch the exception explicitly, update your code or catch `NormalizerExceptionInterface` instead.
 :::
 
 
