@@ -1,0 +1,24 @@
+---
+title: "Simple Normalizer: Backed Enums and Expanded Docs"
+authors: [jannik]
+tags: [simple-normalizer, symfony]
+---
+
+Simple Normalizer 1.7 now [normalizes backed enums][1] to their value by default, so you don't need custom normalizers for them anymore.
+
+The docs were also expanded with features that were missing before:
+
+- [Context Bag][2]: type-safe access to context values in your normalizers.
+- [Passing Context to Nested Values][3]: change the context for a part of the data tree with `ValueWithContext`.
+- [Failing Normalization][4] and [Error Handling][5]: how to report errors and how the normalization stack helps finding them.
+- [Maximum Depth][6]: the protection against excessively deep data.
+- [Testing][7]: test your normalizers with the `SimpleNormalizerTestTrait`.
+
+
+[1]: /docs/php/symfony/simple-normalizer/#backed-enums
+[2]: /docs/php/symfony/simple-normalizer/#context-bag
+[3]: /docs/php/symfony/simple-normalizer/#passing-context-to-nested-values
+[4]: /docs/php/symfony/simple-normalizer/#failing-normalization
+[5]: /docs/php/symfony/simple-normalizer/#error-handling
+[6]: /docs/php/symfony/simple-normalizer/#maximum-depth
+[7]: /docs/php/symfony/simple-normalizer/#testing
