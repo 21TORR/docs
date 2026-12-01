@@ -179,7 +179,7 @@ That way, the index is defined in a single place and the pass validates that the
 :::
 
 :::info
-Technically, the static method is not needed anymore for the container, as the index is already set via `#[AsTaggedItem]`. So it might be removed from the interface / abstract class in a future version (and with it the need for this compiler pass).
+Technically, the static method is not needed anymore for the container, as the index is already set via `#[AsTaggedItem]`. So it might be removed from the interface / abstract class in a future version (and with it the need for this compiler pass). In this case, you could even hardcode the key in attribute only and remove the constant and static method.
 :::
 
 
