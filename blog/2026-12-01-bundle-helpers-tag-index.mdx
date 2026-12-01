@@ -1,0 +1,18 @@
+---
+title: "Bundle Helpers 2.4: Indexing Tagged Services"
+authors: [jannik]
+tags: [bundle-helpers, symfony]
+---
+
+Symfony 8.1 deprecated the `defaultIndexMethod` option of tagged locators and iterators. Bundle Helpers 2.4 adds the [`TagIndexFromStaticMethodPass`][1] as replacement: it sets the index as tag attribute from the existing static method of your services, so you can switch your locators to `indexAttribute`.
+
+The pass validates strictly: all tagged services must have the expected type and an explicitly set index [must match][2] the value of the static method.
+
+In your services, you can now also [define the index via `#[AsTaggedItem]`][3]. In the long run, this makes the static method obsolete.
+
+Bundle Helpers 2.4 requires Symfony 8.1+ and PHP 8.5+.
+
+
+[1]: /docs/php/symfony/bundle-helpers/#indexing-tagged-services-by-a-static-method
+[2]: /docs/php/symfony/bundle-helpers/#validation
+[3]: /docs/php/symfony/bundle-helpers/#services
