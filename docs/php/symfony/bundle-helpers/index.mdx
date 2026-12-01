@@ -27,7 +27,7 @@ There are two helpers for your bundle:
 - `ConfigurableBundleExtension` when it does
 
 
-You it in your `Bundle::getContainerExtension()` method:
+Use it in your `Bundle::getContainerExtension()` method:
 
 ```php
 use Symfony\Component\HttpKernel\Bundle\Bundle;
@@ -81,11 +81,118 @@ class MyBundle extends Bundle
 				// $config is your already parsed config and you can
 				// map it to container classes.
 			},
-			}
 		);
 	}
 }
 ```
 
+
+
+## Indexing Tagged Services by a Static Method
+
+Symfony 8.1 deprecated the `defaultIndexMethod` option of tagged locators and iterators (`#[AutowireLocator]`, `#[AutowireIterator]`, `!tagged_locator`, ...). Instead, the index must now be set as tag attribute and read via `indexAttribute`.
+
+If your services define their index in a static method, the `TagIndexFromStaticMethodPass` sets this tag attribute for you during the container build:
+
+```php
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpKernel\Bundle\Bundle;
+use Torr\BundleHelpers\DependencyInjection\TagIndexFromStaticMethodPass;
+
+class MyBundle extends Bundle
+{
+	/**
+	 * @inheritDoc
+	 */
+	public function build (ContainerBuilder $container) : void
+	{
+		$container->registerForAutoconfiguration(MyHandlerInterface::class)
+			->addTag(MyHandlerRegistry::DI_TAG);
+
+		$container->addCompilerPass(new TagIndexFromStaticMethodPass(
+			tag: MyHandlerRegistry::DI_TAG,
+			attribute: MyHandlerRegistry::DI_INDEX_ATTRIBUTE,
+			type: MyHandlerInterface::class,
+			method: "getKey",
+		));
+	}
+}
+```
+
+The locator then uses the attribute as index:
+
+```php
+use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Symfony\Component\DependencyInjection\ServiceLocator;
+
+final readonly class MyHandlerRegistry
+{
+	public const string DI_TAG = "my_bundle.handler";
+	public const string DI_INDEX_ATTRIBUTE = "key";
+
+	public function __construct (
+		/** @var ServiceLocator<MyHandlerInterface> */
+		#[AutowireLocator(services: self::DI_TAG, indexAttribute: self::DI_INDEX_ATTRIBUTE)]
+		private ServiceLocator $handlers,
+	) {}
+}
+```
+
+The parameters are:
+
+| Parameter   | Description                                                                       |
+|-------------|-----------------------------------------------------------------------------------|
+| `tag`       | The tag of the services to index.                                                 |
+| `attribute` | The tag attribute to set. Use the same value as `indexAttribute` of your locator. |
+| `type`      | The class or interface that all tagged services must extend / implement.          |
+| `method`    | A public static method on `type`, that returns the index (`string` or `int`).     |
+
+The method is called on the concrete service class, so subclasses can override it.
+
+
+### Services
+
+In the services, move the index into a constant, return it from the static method and add it as index in `#[AsTaggedItem]`:
+
+```php
+use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+
+#[AsTaggedItem(index: self::KEY)]
+final class MyHandler implements MyHandlerInterface
+{
+	public const string KEY = "my-handler";
+
+	/**
+	 * @inheritDoc
+	 */
+	public static function getKey () : string
+	{
+		return self::KEY;
+	}
+}
+```
+
+That way, the index is defined in a single place and the pass validates that the method and the attribute match (see below).
+
+:::note
+`#[AsTaggedItem]` is only read for autoconfigured services.
+:::
+
+:::info
+Technically, the static method is not needed anymore for the container, as the index is already set via `#[AsTaggedItem]`. So it might be removed from the interface / abstract class in a future version (and with it the need for this compiler pass). In this case, you could even hardcode the key in attribute only and remove the constant and static method.
+:::
+
+
+### Validation
+
+The pass validates strictly and fails the container build if:
+
+- the method doesn't exist on `type` or isn't public and static,
+- a tagged service isn't a concrete class extending / implementing `type`,
+- the method returns something other than a `string` or `int`,
+- the tag attribute is already set explicitly to a different value,
+- the class has an `#[AsTaggedItem(index: ...)]` with a different value (it would otherwise be silently ignored).
+
+An explicitly set tag attribute or `#[AsTaggedItem]` index with the same value is fine. Abstract service definitions are skipped.
 
 [like in any other Symfony bundle]: https://symfony.com/doc/current/bundles/configuration.html
