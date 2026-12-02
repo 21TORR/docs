@@ -48,10 +48,14 @@ Pushes local component definitions to Storyblok for the selected adapter(s).
 
 By default, you are asked to confirm to sync the structure.
 
-You can pass `--force` to automatically confirm the command. This can be used to automate your deployment.
+You can pass `--force` to automatically confirm the command.
 
 :::caution
 `--force` is only allowed in production.
+:::
+
+:::tip
+To sync your definitions during deployment, you don't need to call this command yourself. Use the [automatic sync](./component-sync#automatic-sync) via the hosting bundle's `deploy-app` hook instead.
 :::
 
 On successful sync, the bundle dispatches `StoryblokDefinitionsSyncedEvent`.

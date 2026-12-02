@@ -2,26 +2,58 @@ import {AddedBadge} from "@components/AddedBadge";
 
 # Component Sync
 
+Your component definitions live in your code, so they need to be pushed to Storyblok before editors can use them. You can either let your deployment do this automatically or sync manually via the CLI.
+
+
 ## Automatic Sync
 
 <AddedBadge package="21torr/storyblok" version="5.3" />
 
-The Storyblok bundle integrates natively with the [hosting bundle] and offers an automatic sync when doing an app deployment:
+The Storyblok bundle integrates natively with the [hosting bundle] and registers a `deploy-app` hook (labeled "Storyblok Bundle: Sync Definitions"). It runs as part of:
 
 ```shell
 bin/console hosting:hook:deploy-app
 ```
 
-Before it actually syncs the components to Storyblok however, you need to enable the environments where the automatic sync is enabled:
+The `deploy-app` hook runs exactly once per app deployment (see [Deploy App vs Container]), so the definitions are synced once and not once per container.
 
-```yaml title="conf/packages/storyblok.yaml"
+When the hook runs, it syncs the definitions of **all** adapters one after another, without asking for confirmation. After each adapter, the [Definitions Synced Event](#definitions-synced-event) is dispatched, just like with the manual sync.
+
+<AddedBadge package="21torr/storyblok" version="5.4.1" />
+
+If the sync of an adapter fails (for example due to a validation error), the remaining adapters are still synced. Afterwards, the hook [fails][failing a hook] with a list of all failed adapters, so your deployment fails as well.
+
+
+### Configuration
+
+The automatic sync is disabled by default. You need to explicitly enable it for the [hosting tiers][hosting tier] where it should run:
+
+```yaml title="config/packages/storyblok.yaml"
 storyblok:
     sync_definitions_on_app_deploy:
         staging: false
         production: true
 ```
 
-With this config the automatic sync is only enabled when deploying the app on production.[^1]
+With this config the automatic sync is only enabled when deploying the app on production.
+
+| Option       | Default | Description                                        |
+|--------------|---------|----------------------------------------------------|
+| `staging`    | `false` | Sync the definitions when deploying on staging.    |
+| `production` | `false` | Sync the definitions when deploying on production. |
+
+If you want the same value for both tiers, you can use the shortcut form:
+
+```yaml title="config/packages/storyblok.yaml"
+storyblok:
+    sync_definitions_on_app_deploy: true
+```
+
+If the hook runs in a tier where the sync is not enabled (including `development`, which can't be enabled at all), it prints a notice and skips the sync. The deployment continues normally.
+
+:::tip
+`storyblok:definitions:sync --force` is rejected outside of production. If you want to automatically sync your definitions to a staging space, use the automatic sync instead.
+:::
 
 
 ## Manual Sync
@@ -32,16 +64,18 @@ You can also manually sync the components using the CLI:
 bin/console storyblok:definitions:sync
 ```
 
+This shows you a diff of the changes and asks you for confirmation before syncing. See [the CLI docs][cli sync] for all options.
+
 
 ## Definitions Synced Event
 
-After a successful `storyblok:definitions:sync`, the bundle dispatches `StoryblokDefinitionsSyncedEvent`.
+After an adapter was synced successfully, the bundle dispatches `StoryblokDefinitionsSyncedEvent`. This happens both in the manual sync via `storyblok:definitions:sync` and in the [automatic sync](#automatic-sync) on app deploy.
 
 ### Event Data
 
 The event provides:
 
-- `io`: `TorrStyle` instance used by the sync command.
+- `io`: `TorrStyle` instance used by the sync.
 - `adapter`: the adapter that was synced.
 
 ### Listener Example
@@ -60,8 +94,11 @@ public function onDefinitionsSynced (StoryblokDefinitionsSyncedEvent $event) : v
 
 ### Notes
 
-- If multiple adapters are synced in one command run, one event is dispatched per adapter.
+- If multiple adapters are synced in one run, one event is dispatched per adapter.
 - The event is only dispatched on successful sync.
 
 [hosting bundle]: /docs/php/symfony/hosting/
-[^1]: There is also a shortcut form `sync_definitions_on_app_deploy: false|true` that sets both settings at the same time.
+[hosting tier]: /docs/php/symfony/hosting/#hosting-tier
+[Deploy App vs Container]: /docs/php/symfony/hosting/#deploy-app-vs-container
+[failing a hook]: /docs/php/symfony/hosting/#failing-a-hook
+[cli sync]: ./cli#storyblokdefinitionssync
