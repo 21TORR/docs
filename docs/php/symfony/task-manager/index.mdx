@@ -23,17 +23,12 @@ Install the bundle:
 composer require 21torr/task-manager
 ```
 
-If you are using Symfony Flex you are all set: the recipe creates the configuration, including the [required message bus middleware](#message-bus-middleware).
+If you are using Symfony Flex you are all set: the recipe creates the configuration.
 If not, you need to create an initial configuration file like [described below](#configuration).
+The [required message bus middleware](#message-bus-middleware) is added to your default bus automatically.
 
-:::warning[Upgrading from v3]
-v4 requires a [message bus middleware](#message-bus-middleware) for the task log, which the v4 Flex recipe adds for you. Composer doesn't update recipes of installed packages automatically, so update it after upgrading the bundle:
-
-```bash
-composer recipes:update 21torr/task-manager
-```
-
-Flex only updates recipes if your git working tree is clean, so commit or stash your changes first.
+:::info[Upgrading from v5.1]
+Since v5.2, the bundle adds the [message bus middleware](#message-bus-middleware) automatically. You can remove the `TaskIdentificationMiddleware` from your `framework.messenger.buses` config, unless you need it at a specific position. Keeping it doesn't hurt, as it won't be added twice.
 :::
 
 
@@ -55,24 +50,61 @@ task_manager:
 
 <AddedBadge package="21torr/task-manager" version="4.0.0" />
 
-The [task log](#task-log) is written by the `TaskIdentificationMiddleware`, which needs to be registered on your message bus.
-If you are using Symfony Flex, the recipe already adds it to `config/packages/task_manager.yaml`. Otherwise, add it manually:
+The [task log](#task-log) is written by the `TaskIdentificationMiddleware`, which needs to run on every message bus that you dispatch tasks on.
+
+#### Automatic Installation
+
+<AddedBadge package="21torr/task-manager" version="5.2.0" />
+
+The bundle automatically adds the middleware to the buses listed in `autoinstall_on_buses`. By default, this is only your default bus. To add it to other buses, list them as well:
 
 ```yaml title="config/packages/task_manager.yaml"
-framework:
-    messenger:
-        buses:
-            messenger.bus.default:
-                middleware:
-                    - Torr\TaskManager\Identification\TaskIdentificationMiddleware
+task_manager:
+    # service ids of your buses, `default` is your default bus
+    autoinstall_on_buses:
+        - default
+        - command.bus
 ```
+
+The middleware is added right before Symfony's `send_message` middleware, so after all the other middleware you configured for this bus.
+Every bus gets its own instance of the middleware, so it only logs messages that have a handler on this bus.
+
+Pass an empty list or `null` to disable the automatic installation:
+
+```yaml title="config/packages/task_manager.yaml"
+task_manager:
+    autoinstall_on_buses: ~
+```
+
+If you list a bus that doesn't exist, the container won't build and the error lists all available buses.
 
 :::warning
 Without this middleware, no task log entries are written. Your tasks are still handled, but you won't see them in `task-manager:log` or any UI built on top of the task log.
 :::
 
 :::caution
-Symfony doesn't merge the `middleware` list of a bus across config files. If you configure additional middleware for `messenger.bus.default` somewhere else, the last definition wins, so you need to list the `TaskIdentificationMiddleware` there as well.
+Every message that is handled on one of these buses gets a task log entry, not only `Task` objects. Only add buses that handle actual tasks, and not for example a query or event bus, as these would fill up your task log.
+:::
+
+
+#### Manual Installation
+
+If you need the middleware at a specific position in your middleware stack, you can still add it manually:
+
+```yaml title="config/packages/messenger.yaml"
+framework:
+    messenger:
+        buses:
+            command.bus:
+                middleware:
+                    - Torr\TaskManager\Identification\TaskIdentificationMiddleware
+                    - App\Messenger\MyMiddleware
+```
+
+The bundle replaces it with the instance for this bus, so it works on every bus and isn't added a second time if the bus is also listed in `autoinstall_on_buses`.
+
+:::caution
+Symfony doesn't merge the `middleware` list of a bus across config files. If you configure additional middleware for this bus somewhere else, the last definition wins, so you need to list the `TaskIdentificationMiddleware` there as well.
 :::
 
 
@@ -360,7 +392,7 @@ The `TaskScheduler` automatically wraps all provided tasks in `DispatchAfterRunT
 The `TaskDirector` and `RunDirector` automatically log the output of your tasks, whether they succeeded and some metadata. This includes the task object itself, so it must be serializable.
 
 :::important
-The task log requires the [`TaskIdentificationMiddleware` to be registered](#message-bus-middleware) on your message bus.
+The task log requires the [`TaskIdentificationMiddleware`](#message-bus-middleware) on your message bus. It is added to your default bus automatically, for other buses you need to [configure it](#automatic-installation).
 :::
 
 You can view the task log via the CLI:
