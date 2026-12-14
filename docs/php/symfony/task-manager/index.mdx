@@ -56,7 +56,7 @@ The [task log](#task-log) is written by the `TaskIdentificationMiddleware`, whic
 
 <AddedBadge package="21torr/task-manager" version="5.2.0" />
 
-The bundle automatically adds the middleware to the buses listed in `autoinstall_on_buses`. By default, this is only your default bus. To add it to other buses, list them as well:
+The bundle automatically adds the middleware to the buses listed in `autoinstall_on_buses`. By default, this is only your default bus. To add it to other buses, list them as well, or use a [wildcard](#wildcards-and-unknown-buses):
 
 ```yaml title="config/packages/task_manager.yaml"
 task_manager:
@@ -76,14 +76,36 @@ task_manager:
     autoinstall_on_buses: ~
 ```
 
-If you list a bus that doesn't exist, the container won't build and the error lists all available buses.
-
 :::warning
 Without this middleware, no task log entries are written. Your tasks are still handled, but you won't see them in `task-manager:log` or any UI built on top of the task log.
 :::
 
 :::caution
 Every message that is handled on one of these buses gets a task log entry, not only `Task` objects. Only add buses that handle actual tasks, and not for example a query or event bus, as these would fill up your task log.
+:::
+
+##### Wildcards and Unknown Buses
+
+<AddedBadge package="21torr/task-manager" version="5.5.0" />
+
+You can use `*` as a wildcard in the bus names. It matches any characters, including dots:
+
+```yaml title="config/packages/task_manager.yaml"
+task_manager:
+    autoinstall_on_buses:
+        - default
+        # all buses whose service id starts with `task.`
+        - task.*
+```
+
+`*` on its own adds the middleware to all of your buses, which most likely includes query or event buses as well. See the caution above.
+
+Wildcards only match buses that are configured in `framework.messenger.buses`. A pattern that matches no bus at all is fine.
+
+Unknown buses are skipped as well, as a bus might only exist in some environments (e.g. only in `test`). They don't cause an error, but are listed in the container compile log in debug mode, together with all available buses.
+
+:::info[Upgrading from v5.4]
+Before v5.5, listing a bus that doesn't exist stopped the container build with an error. Now it is skipped and only noted in the compile log, so double-check the bus names in your config if the task log stays empty.
 :::
 
 
