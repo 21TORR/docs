@@ -1,0 +1,12 @@
+---
+title: "Task Manager 5.5: Ignored Messages"
+authors: [jannik]
+tags: [task-manager, symfony]
+---
+
+You can now define [ignored messages][1], that are not stored in the task log. This is useful for messages that contain personal data or can't be serialized to JSON. They are still queued and handled as usual.
+
+Emails of the Symfony Mailer are always ignored, so you can now also send emails with images and other binary attachments via the message bus.
+
+
+[1]: /docs/php/symfony/task-manager/#ignored-messages
