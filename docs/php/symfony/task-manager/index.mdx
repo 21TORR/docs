@@ -81,7 +81,7 @@ Without this middleware, no task log entries are written. Your tasks are still h
 :::
 
 :::caution
-Every message that is handled on one of these buses gets a task log entry, not only `Task` objects. Only add buses that handle actual tasks, and not for example a query or event bus, as these would fill up your task log.
+Every message that is handled on one of these buses gets a task log entry, not only `Task` objects. Only add buses that handle actual tasks, and not for example a query or event bus, as these would fill up your task log. To exclude single messages, add them to the [ignored messages](#ignored-messages).
 :::
 
 ##### Wildcards and Unknown Buses
@@ -428,6 +428,30 @@ The bundle only contains the entities, no migrations. You might need to generate
 :::
 
 
+### Ignored Messages
+
+<AddedBadge package="21torr/task-manager" version="5.5.0" />
+
+Some messages should not be stored in the task log, for example because they contain personal data or can't be serialized to JSON. Add their classes to `ignored_messages`:
+
+```yaml title="config/packages/task_manager.yaml"
+task_manager:
+    log:
+        ignored_messages:
+            - App\Task\ImportCustomersTask
+            # parent classes and interfaces work as well
+            - App\Message\SensitiveMessageInterface
+```
+
+Ignored messages are still queued and handled as usual, they just don't get a log entry. You can keep using the `TaskDirector` in their handlers: the output is written to the console, but neither the output nor the result is stored.
+
+Emails sent with the [Symfony Mailer] (`SendEmailMessage`) are always ignored, you don't need to add them yourself. They contain personal data, and binary attachments can't be stored in the log.
+
+:::caution
+Whether a queued task is already running is determined using the task log. Ignored tasks are therefore always shown as "queued" and can be removed from the queue, even while a worker is handling them.
+:::
+
+
 ## Running the Message Handler
 
 You can run the task manager worker by using this command:
@@ -463,6 +487,7 @@ bin/console task-manager:debug
 
 
 [Supervisor]: https://symfony.com/doc/current/messenger.html#supervisor-configuration
+[Symfony Mailer]: https://symfony.com/doc/current/mailer.html
 [Symfony Messenger]: https://symfony.com/doc/current/messenger.html
 [systemd]: https://symfony.com/doc/current/messenger.html#systemd-configuration
 [`RedispatchMessage`]: https://symfony.com/doc/current/messenger.html#redispatching-a-message
