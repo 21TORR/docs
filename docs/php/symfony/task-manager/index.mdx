@@ -451,12 +451,6 @@ Emails sent with the [Symfony Mailer] (`SendEmailMessage`) are always ignored, y
 Whether a queued task is already running is determined using the task log. Ignored tasks are therefore always shown as "queued" and can be removed from the queue, even while a worker is handling them.
 :::
 
-:::info[Upgrading from v5.4]
-Before v5.5, emails that were sent via a message bus with the task manager middleware were stored in the task log, including their content. Sending emails with binary attachments or embedded images failed with "Malformed UTF-8 characters".
-
-If you only set `framework.mailer.message_bus: false` to work around this, you can remove it. Emails that are already in the task log are not removed by the update, but by the regular cleanup of old log entries.
-:::
-
 
 ## Running the Message Handler
 
