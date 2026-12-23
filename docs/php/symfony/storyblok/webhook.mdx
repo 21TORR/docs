@@ -1,3 +1,5 @@
+import {AddedBadge} from "@components/AddedBadge";
+
 # Webhooks
 
 The Storyblok bundle automatically integrates in to all webhooks that are sent from Storyblok. It parses the requests, validates it and passes properly typed events with payloads to your code, to integrate into your app.
@@ -79,18 +81,30 @@ It provides the webhook payload and gives you the opportunity to pass arbitrary 
 
 ### Webhook Payloads
 
-The webhook payload defines the type of webhook that was dispatched. Right now the following webhook payloads are implemented:
+The webhook payload defines the type of webhook that was dispatched. The following webhook payloads are implemented:
 
-| Webhook Type    | Payload                         |
-|-----------------|---------------------------------|
-| Story           | `StoryWebhookPayload`           |
-| Datasource      | `DatasourceEntryWebhookPayload` |
-| Asset           | `AssetWebhookPayload`           |
-| User management | `UserWebhookPayload`            |
-| Discussion      | *(not yet implemented)*         |
-| Workflow        | `WorkflowStageWebhookPayload`   |
-| Pipeline        | `PipelineWebhookPayload`        |
-| Release         | `ReleaseWebhookPayload`         |
+| Webhook Type    | Payload                         | Data                                                                             |
+|-----------------|---------------------------------|----------------------------------------------------------------------------------|
+| Story           | `StoryWebhookPayload`           | `storyId`, `storyUuid`, `fullSlug`, `oldFullSlug` (only for moved stories)       |
+| Datasource      | `DatasourceEntryWebhookPayload` | `datasourceSlug`, `dimension` (only for dimension-specific updates)              |
+| Asset           | `AssetWebhookPayload`           | `assetId`, `assetPath`                                                           |
+| User management | `UserWebhookPayload`            | `userId`                                                                         |
+| Discussion      | `DiscussionWebhookPayload`      | `discussionId`, `lang`, `title`, `storyId`, `blockUid`, `component`, `fieldName` |
+| Workflow        | `WorkflowStageWebhookPayload`   | `storyId`, `workflowName`, `workflowStageName`                                   |
+| Pipeline        | `PipelineWebhookPayload`        | `branchId`                                                                       |
+| Release         | `ReleaseWebhookPayload`         | `releaseId`                                                                      |
+| Experiment      | `ExperimentWebhookPayload`      | `experimentId`, `status`                                                         |
+| Task            | `TaskWebhookPayload`            | `task` (with `id` and `name`), `dialogValues`                                    |
+
+Additionally, every payload provides:
+
+- `action`: the exact action as `WebhookAction`, for example `WebhookAction::StoryPublished` or `WebhookAction::DatasourceEntryDeleted`.
+- `text`: the human-readable description sent by Storyblok.
+- `spaceId`: the id of the Storyblok space as string.
+
+<AddedBadge package="21torr/storyblok" version="5.5.2" />
+
+The discussion, experiment and task payloads, the deletion of datasource entries as well as the `storyUuid`, `oldFullSlug`, `dimension` and `spaceId` properties were added.
 
 
 A typical implementation registers to the event and matches the payload type:

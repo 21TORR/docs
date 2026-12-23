@@ -2,6 +2,8 @@
 sidebar_position: 10
 ---
 
+import {AddedBadge} from "@components/AddedBadge";
+
 # Fields
 
 The content of every component is configured (and then managed by the editor) via input fields.
@@ -115,14 +117,27 @@ A selector to select one or multiple assets.
 
 #### Custom Options
 
-| Option                 | Description                                                                   |
-|------------------------|-------------------------------------------------------------------------------|
-| `$fileTypes`           | The file types to allow. Use the `AssetFileType` enum for all allowed values. |
-| `$allowMultiple`       | Whether to allow selecting multiple assets.                                   |
-| `$allowExternalUrl`    | Whether to also allow adding external URLs as assets.                         |
-| `$useDescriptionAsAlt` | Whether the entered asset description should be used as fallback alt text.    |
+| Option                  | Description                                                                   |
+|-------------------------|-------------------------------------------------------------------------------|
+| `$fileTypes`            | The file types to allow. Use the `AssetFileType` enum for all allowed values. |
+| `$allowMultiple`        | Whether to allow selecting multiple assets.                                   |
+| `$allowExternalUrl`     | Whether to also allow adding external URLs as assets.                         |
+| `$useDescriptionAsAlt`  | Whether the entered asset description should be used as fallback alt text.    |
+| `$defaultAssetFolderId` | The id of the asset folder that is initially opened in the asset browser.     |
 
 You can manually order the items in multi-select mode.
+
+#### Default Asset Folder
+
+<AddedBadge package="21torr/storyblok" version="5.6" />
+
+Use `$defaultAssetFolderId` to directly open the asset browser in the folder that fits this field:
+
+```php
+"image" => new AssetField("Image", defaultAssetFolderId: 123456),
+```
+
+This is only the default folder and not a restriction, editors can still select assets from all other folders.
 
 
 ### BloksField
@@ -145,6 +160,16 @@ prefer to use a `FieldGroup` with inline field definitions instead. It has a muc
 ### BooleanField
 
 A checkbox field.
+
+#### Custom Options
+
+| Option         | Description                                                                        |
+|----------------|------------------------------------------------------------------------------------|
+| `$inlineLabel` | Whether to display the label of the field next to the toggle. Disabled by default. |
+
+:::caution
+Passing a string or `null` as `$inlineLabel` is deprecated since v5.5.3, pass a boolean instead. Storyblok always displays the `$label` of the field, a custom text is not supported.
+:::
 
 
 ### ChoiceField
@@ -248,13 +273,46 @@ Field to edit formatted text content.
 
 #### Custom Options
 
-| Option                                      | Description                                                                                     |
-|---------------------------------------------|-------------------------------------------------------------------------------------------------|
-| `$maxLength`                                | Restrict content length.                                                                        |
-| `$allowedComponents`                        | Restrict the type of embeddable components.                                                     |
-| `$toolbarOptions`                           | Toolbar buttons / features to enable in the editor. Use the `RichTextStyling` enum.             |
-| `$styleOptions`                             | Custom selectable inline styles.                                                                |
-| `$automaticallyTransformNonRichTextContent` | Accept string input and transform it to Rich Text data. Useful for migrations from `TextField`. |
+| Option                                      | Description                                                                                       |
+|---------------------------------------------|---------------------------------------------------------------------------------------------------|
+| `$maxLength`                                | Restrict content length.                                                                          |
+| `$allowedComponents`                        | Restrict the type of embeddable components.                                                       |
+| `$toolbarOptions`                           | Toolbar buttons / features to enable in the editor. Use the `RichTextStyling` enum.               |
+| `$styleOptions`                             | Custom selectable inline styles.                                                                  |
+| `$restrictLinksToFolder`                    | Folder to restrict the story selector of links to. See the Storyblok docs for the pattern format. |
+| `$allowCustomLinkAttributes`                | Allow entering custom link attributes in the editor. Disabled by default.                         |
+| `$allowLinksOpeningInNewWindow`             | Allow selecting the `target="_blank"` option for links in the editor. Enabled by default.         |
+| `$automaticallyTransformNonRichTextContent` | Accept string input and transform it to Rich Text data. Useful for migrations from `TextField`.   |
+
+#### Toolbar Options
+
+If you don't pass any `$toolbarOptions`, the default toolbar of Storyblok is used. Otherwise, only the given options are available:
+
+```php
+use Torr\Storyblok\Field\Definition\RichTextField;
+use Torr\Storyblok\Field\RichText\RichTextStyling;
+
+"text" => new RichTextField("Text", toolbarOptions: [
+	RichTextStyling::Bold,
+	RichTextStyling::Link,
+	RichTextStyling::AlignLeft,
+	RichTextStyling::AlignCenter,
+]),
+```
+
+<AddedBadge package="21torr/storyblok" version="5.6" />
+
+These toolbar options were added:
+
+| Feature         | Options                                                                                                                                      |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| Text alignment  | `AlignLeft`, `AlignCenter`, `AlignRight`, `AlignJustify`                                                                                     |
+| Text direction  | `LeftToRight`, `RightToLeft`                                                                                                                 |
+| Colors          | `BackgroundColor`, `CellColor` (for table cells)                                                                                             |
+| Import / export | `Import`, `Export`                                                                                                                           |
+| AI actions      | `AiComplete`, `AiEmoji`, `AiExtend`, `AiRephrase`, `AiShorten`, `AiSimplify`, `AiSpelling`, `AiSummarize`, `AiTldr`, `AiTone`, `AiTranslate` |
+
+#### Style Options
 
 The `$styleOptions` are inline styles, that will be set as class names on the surrounding inline tag when rendering.
 
