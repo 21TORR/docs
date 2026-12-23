@@ -36,6 +36,14 @@ If you are using Symfony Flex you are all set.
 	```
 </details>
 
+### Validating the Setup
+
+The bundle integrates into the [app validation] of the hosting bundle. It checks the configuration of your adapters and (since v5.4) that the routing of the bundle is loaded:
+
+```shell
+bin/console hosting:validate-app
+```
+
 ## Adapter Setup
 
 The bundle is adapter-based.
@@ -54,3 +62,5 @@ The Storyblok bundle dispatches these events:
 
 - `StoryblokWebhookEvent` for incoming Storyblok webhooks ([Webhook docs](./webhook)).
 - `StoryblokDefinitionsSyncedEvent` after successful component sync ([Definitions Synced Event](./component-sync#definitions-synced-event)).
+
+[app validation]: /docs/php/symfony/hosting/#app-validation
