@@ -1,3 +1,5 @@
+import {AddedBadge} from "@components/AddedBadge";
+
 # Content API
 
 The Content API is available on the adapter as:
@@ -7,6 +9,10 @@ $appStoryblok->contentApi
 ```
 
 Use it to fetch and hydrate Storyblok content for the configured adapter space.
+
+:::best-practice
+Don't use the content api directly to fetch stories. Every project should always fetch them via the [`CachedStoryblokContentFetcher`](./index.mdx) in its own API.
+:::
 
 ## Main Methods
 
@@ -108,3 +114,22 @@ This is supported for:
 - `fetchFoldersInPath()`
 - `fetchFolderTitleMap()`
 - `fetchAllLinks()`
+
+
+## Response Cache
+
+<AddedBadge package="21torr/storyblok" version="5.4" />
+
+Responses for published content are automatically cached across requests in the `cache.storyblok.content_api` cache pool. By default, it uses your `cache.app` adapter.
+
+The responses are cached per Storyblok cache version. This version changes whenever content is published, so you always receive the current content and don't need to clear the cache yourself.
+
+These responses are never cached:
+
+- draft content
+- error responses
+- the space info, as it provides the current cache version
+
+:::note
+This cache stores the API responses, so the stories are still hydrated every time you fetch them. The [`CachedStoryblokContentFetcher`](./index.mdx#caching) additionally reuses the hydrated stories within the current request.
+:::

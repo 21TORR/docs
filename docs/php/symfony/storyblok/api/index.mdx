@@ -1,86 +1,199 @@
+import {AddedBadge} from "@components/AddedBadge";
+
 # API
 
 Besides the [content api] and [management api], it is recommended to add a storyblok API, which is a wrapper for the content api and helps with purpose-built fetch methods.
 
 This way all your knowledge about the structure and types of your Storyblok space are encapsulated in one place.
 
+:::best-practice
+Every project should always use the `CachedStoryblokContentFetcher` in its API, instead of calling the content api directly. It makes sure that the same content is only requested once per request and warns you, if too many single stories are requested.
+:::
+
 
 ```php
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
+use Symfony\Contracts\Service\ResetInterface;
+use Torr\Storyblok\Api\Cache\CachedStoryblokContentFetcher;
+use Torr\Storyblok\Api\ContentApi;
+use Torr\Storyblok\Release\ReleaseVersion;
 
 #[Exclude]
-class AppStoryblokApi
+final class AppStoryblokApi implements ResetInterface
 {
+	private readonly CachedStoryblokContentFetcher $fetcher;
+
 	public function __construct (
-		private readonly ContentApi $contentApi,
-	) {}
+		ContentApi $contentApi,
+		LoggerInterface $logger,
+	)
+	{
+		$this->fetcher = new CachedStoryblokContentFetcher($contentApi, $logger);
+	}
 
 	/**
-	 * @return NewsStory[]
+	 * @return array<string, PageStoryInterface> indexed by uuid
 	 */
-	public function fetchNews (string $pageTree, string $locale)
+	public function fetchPages (
+		string $locale,
+		ReleaseVersion $version = ReleaseVersion::PUBLISHED,
+	) : array
 	{
-		return $this->contentApi->fetchStories(
-			storyType: NewsStory::class,
-			slug: \sprintf("%s/%s/news/*", $pageTree, $locale),
-			version: $version,
+		return $this->fetcher->fetchStories(
+			\sprintf("website/%s/pages/*", $locale),
+			PageStoryInterface::class,
+			$version,
+			// needed, as this is an interface and not a single story type
+			storyTypeIsExact: false,
 		);
+	}
+
+	public function fetchWebsiteConfig (
+		string $locale,
+		ReleaseVersion $version = ReleaseVersion::PUBLISHED,
+	) : ?WebsiteConfigStory
+	{
+		return $this->fetcher->fetchSingleStory(
+			\sprintf("website/%s/config", $locale),
+			WebsiteConfigStory::class,
+			$version,
+		);
+	}
+
+	public function fetchPage (
+		string $uuidOrFullSlug,
+		ReleaseVersion $version = ReleaseVersion::PUBLISHED,
+	) : ?PageStoryInterface
+	{
+		return $this->fetcher->fetchSingleStory($uuidOrFullSlug, PageStoryInterface::class, $version);
+	}
+
+	public function reset () : void
+	{
+		$this->fetcher->reset();
 	}
 }
 ```
 
-Wire it up in your adapter:
+Wire it up in your adapter and forward the [reset call](#resetting-the-cache):
 
 ```php
-class AppStoryblokAdapter
+class AppStoryblokAdapter extends AbstractStoryblokAdapter
 {
 	public readonly AppStoryblokApi $api;
 
 	public function __construct (...)
 	{
-		$this->api = new AppStoryblokApi($this->contentApi);
+		parent::__construct(...);
+
+		$this->api = new AppStoryblokApi($this->contentApi, $this->logger);
 	}
-```
 
-And use it like this:
-
-```php
-$appStoryblok->api->fetchNews("website", "de-de")
-```
-
-## Caching
-
-If your API client is caching, you need to reset the cache regularly. As the API is not a service itself but just wrapped inside the adapter, you need to forward the call.
-
-First mark your adapter as resettable:
-
-```php
-use Symfony\Contracts\Service\ResetInterface;
-
-class AppStoryblokAdapter extends AbstractStoryblokAdapter implements ResetInterface
-{
-	public readonly AppStoryblokApi $api;
-
-	public function reset ()
+	public function reset () : void
 	{
+		parent::reset();
 		$this->api->reset();
 	}
 }
 ```
 
-Then implement the cache reset in your API client:
+And use it like this:
 
 ```php
-use Symfony\Contracts\Service\ResetInterface;
-
-class AppStoryblokApi implements ResetInterface
-{
-	public function reset ()
-	{
-		$this->cache = [];
-	}
-}
+$appStoryblok->api->fetchPages("de-de")
 ```
+
+
+## Caching
+
+<AddedBadge package="21torr/storyblok" version="5.5.0" />
+
+During a single request, the same content is often needed in multiple places. For example, the website config is used in the layout and on the page itself, or a page is needed in the page tree and when rendering a link to it.
+
+The `CachedStoryblokContentFetcher` caches all fetched content for the current request, so it is only requested once.
+
+The results are cached separately per release version, so draft content never shows up in published requests and vice versa.
+
+
+### `fetchStories()`
+
+Fetches all stories of the given story type matching the slug, indexed by their uuid.
+
+```php
+$this->fetcher->fetchStories("website/de/news/*", NewsStory::class);
+```
+
+By default, only stories of exactly this type are fetched. They are already filtered by the Storyblok API, so no unneeded stories are transferred. The type must be a story class that is used by a component, otherwise an `UnknownStoryTypeException` is thrown.
+
+
+#### Fetching Multiple Story Types
+
+<AddedBadge package="21torr/storyblok" version="5.5.1" />
+
+To fetch the stories of multiple components at once (like all page types implementing a `PageStoryInterface`), pass `storyTypeIsExact: false`. The type can then also be an interface or a parent class, and you receive all stories that are an instance of it.
+
+```php
+$this->fetcher->fetchStories(
+	"website/de/pages/*",
+	PageStoryInterface::class,
+	storyTypeIsExact: false,
+);
+```
+
+:::note
+In this case, all stories matching the slug are fetched from Storyblok and filtered in your app afterwards. So use a slug that is as specific as possible.
+:::
+
+:::caution
+In v5.5.0 this was the default behavior and there was no `storyTypeIsExact` parameter. If you pass an interface or a parent class, you need to add the parameter when updating.
+
+The `$type` parameter of `fetchStories()` and `fetchSingleStory()` was also renamed to `$storyType`, which is relevant if you use named arguments.
+:::
+
+
+### `fetchSingleStory()`
+
+Fetches a single story by its uuid or full slug. The type can be a story class or an interface. If the story isn't of the given type, `null` is returned.
+
+```php
+$this->fetcher->fetchSingleStory("website/de/config", WebsiteConfigStory::class);
+$this->fetcher->fetchSingleStory("c5f3b0a2-…", PageStoryInterface::class);
+```
+
+All stories that were already fetched in this request are reused, also when they were fetched as part of `fetchStories()`. So after fetching all pages, looking up a single page by uuid or full slug doesn't send another request.
+
+Stories that weren't found are cached as well, so a missing story is also only requested once.
+
+
+### Single Story Request Limit
+
+Fetching a lot of single stories is slow, as every one is a separate request to Storyblok. Most of the time this happens in a loop, where fetching all stories at once via `fetchStories()` would be the better choice.
+
+To find these cases, the fetcher counts how many single stories it actually requested from the API (cached stories don't count). If more than the limit are requested in a single request, it logs an error (once per request).
+
+The limit defaults to `10` and can be changed via the constructor:
+
+```php
+new CachedStoryblokContentFetcher($contentApi, $logger, singleStoryRequestLimit: 15);
+```
+
+:::caution
+The limit can't be set higher than `20` (`CachedStoryblokContentFetcher::MAX_SINGLE_STORY_REQUEST_LIMIT`). Higher values throw an `InvalidConfigException`. If you need more single stories, fetch them in bulk instead.
+:::
+
+You can read the current count via `getSingleStoryRequestCount()`.
+
+
+### Resetting the Cache
+
+The cache must be reset after every request. As your API is not a service itself but wrapped inside the adapter, forward the reset call from your adapter (see the adapter example above).
+
+The adapter is already resettable, so you only need to override `reset()`.
+
+:::caution
+Always call `parent::reset()`, as the adapter also resets the content api.
+:::
 
 
 
