@@ -1,0 +1,26 @@
+---
+title: "Storyblok 5.6: Cached Content Fetcher, Webhooks and Field Options"
+authors: [jannik]
+tags: [storyblok, symfony]
+---
+
+The Storyblok bundle now has a [`CachedStoryblokContentFetcher`][1], that you should always use to fetch stories in your project. It makes sure that the same content is only requested once per request and logs an error if too many single stories are requested.
+
+By default, it only fetches stories of exactly the given type. If you already use it with an interface or a parent class, you need to [pass `storyTypeIsExact: false`][2] since v5.5.1.
+
+There are also some smaller additions in the latest versions:
+
+- [Webhooks][3]: discussion, experiment and task events are now supported, and the payloads contain more data.
+- [`AssetField`][4]: define the folder that is initially opened in the asset browser.
+- [`RichTextField`][5]: new toolbar options for text alignment, text direction, colors, import / export and the AI actions.
+- [`BooleanField`][6]: `$inlineLabel` is now a boolean, passing a string or `null` is deprecated.
+- [Content API][7]: responses for published content are cached across requests.
+
+
+[1]: /docs/php/symfony/storyblok/api/#caching
+[2]: /docs/php/symfony/storyblok/api/#fetching-multiple-story-types
+[3]: /docs/php/symfony/storyblok/webhook#webhook-payloads
+[4]: /docs/php/symfony/storyblok/components/fields#default-asset-folder
+[5]: /docs/php/symfony/storyblok/components/fields#toolbar-options
+[6]: /docs/php/symfony/storyblok/components/fields#booleanfield
+[7]: /docs/php/symfony/storyblok/api/content-api#response-cache
